@@ -2117,6 +2117,51 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .tracking-banner-icon { font-size: 18px; }
 .tracking-banner-text { font-size: 14px; color: var(--foreground); flex: 1; }
+
+/* Agent 会话经济学：紧凑 Top 5 + 下钻目标高亮 */
+.session-economics { margin-top: 40px; }
+.session-economics-table {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.session-economics-head,
+.session-economics-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 1.1fr) minmax(110px, 1fr) 130px 80px 70px minmax(130px, 1fr) 60px;
+  gap: 16px;
+  align-items: center;
+  min-width: 850px;
+  padding: 12px 16px;
+}
+.session-economics-head { font-size: 10px; letter-spacing: 0.08em; opacity: 0.5; }
+.session-economics-row {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.session-economics-row:hover,
+.session-economics-row:focus-visible { background: var(--ink-06); outline: none; }
+.session-economics-id { opacity: 0.75; }
+.session-economics-project,
+.session-economics-models { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-economics-cost { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.unpriced-badge {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--ink-12);
+  color: var(--ochre);
+  font-size: 9px;
+  white-space: nowrap;
+}
+#drillBody .session-focused { background: color-mix(in srgb, var(--forest) 15%, transparent); }
+#drillBody .session-focused > td { border-top-color: var(--forest); border-bottom-color: var(--forest); }
 .tracking-banner-text strong { color: var(--accent, #4a52a8); }
 .tracking-banner-btn {
   flex: none; padding: 7px 16px; font-size: 13px; font-weight: 500;

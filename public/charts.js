@@ -1,5 +1,6 @@
 import { COLORS, SCENARIO_COLORS, COMMIT_TYPE_COLORS } from './config.js';
 import { esc, fmt, fmtShort, destroyChart, setChart } from './utils.js';
+import { fetchSessions } from './api.js';
 
 /* ── Work Type Pie (doughnut with inner radius) ── */
 export function renderWorkTypePie(canvasId, entries) {
@@ -121,19 +122,17 @@ export function renderProjectBars(canvasId, entries) {
           bodyFont: { family: 'JetBrains Mono', size: 11 },
         },
       },
-      onClick: async (evt, elements) => {
+      onClick: async (_evt, elements) => {
         if (elements.length === 0) return;
         const project = entries[elements[0].index][0];
-        showDrill(esc(project), '<div class="drill-empty">加载中...</div>');
-        try {
-          const appEl = document.querySelector('[x-data]');
-          const app = appEl?._x_dataStack?.[0];
-          const params = { project, period: app?.period || 'daily', date: app?.currentDate || new Date().toISOString().slice(0, 10) };
-          if (app?.activeTool && app.activeTool !== 'all') params.tool = app.activeTool;
-          const { fetchSessions } = await import('./api.js');
-          const rows = await fetchSessions(params);
-          renderSessionDrill(project, rows);
-        } catch { showDrill(esc(project), '<div class="drill-empty">加载失败</div>'); }
+        const appEl = document.querySelector('[x-data]');
+        const app = appEl?._x_dataStack?.[0];
+        await openSessionDrill({
+          project,
+          period: app?.period || 'daily',
+          date: app?.currentDate || new Date().toISOString().slice(0, 10),
+          tool: app?.activeTool && app.activeTool !== 'all' ? app.activeTool : '',
+        });
       },
     },
   });
@@ -304,10 +303,20 @@ function showDrill(title, html) {
   if (modal) modal.style.display = 'flex';
 }
 
-function renderSessionDrill(project, rows) {
+export async function openSessionDrill({ project, period, date, tool }, focusSessionId = '') {
+  showDrill(esc(project), '<div class="drill-empty">加载中...</div>');
+  try {
+    const rows = await fetchSessions({ project, period, date, ...(tool ? { tool } : {}) });
+    renderSessionDrill(project, rows, focusSessionId);
+  } catch {
+    showDrill(esc(project), '<div class="drill-empty">加载失败</div>');
+  }
+}
+
+function renderSessionDrill(project, rows, focusSessionId = '') {
   if (!rows.length) { showDrill(esc(project), '<div class="drill-empty">无数据</div>'); return; }
   const html = '<table class="drill-table">'
-    + '<tr><th></th><th>会话ID</th><th>开始</th><th>时长</th><th>请求</th><th>Tokens</th><th>工具</th><th>文件</th><th>提交</th></tr>'
+    + '<tr><th></th><th>会话ID</th><th>开始</th><th>时长</th><th>请求</th><th>Tokens</th><th>成本</th><th>缓存</th><th>工具</th><th>文件</th><th>提交</th></tr>'
     + rows.map((r, i) => {
         const start = r.startTime ? r.startTime.slice(0, 16).replace('T', ' ') : '-';
         const dur = r.duration ? (r.duration >= 3600 ? (r.duration / 3600).toFixed(1) + 'h' : r.duration >= 60 ? Math.round(r.duration / 60) + 'm' : r.duration + 's') : '-';
@@ -323,7 +332,7 @@ function renderSessionDrill(project, rows) {
         const ttStr = tt >= 1e6 ? (tt / 1e6).toFixed(1) + 'M' : tt >= 1e3 ? (tt / 1e3).toFixed(0) + 'K' : String(tt);
         const badge = r.isHeavy ? `<span class="sess-badge heavy">🔥 ${ttStr}</span>` : r.isWarn ? `<span class="sess-badge warn">⚡ ${ttStr}</span>` : ttStr;
         const commitRows = cn > 0
-          ? `<tr class="commit-subrow" data-idx="${i}" style="display:none;"><td colspan="9"><table class="commit-subtable">
+          ? `<tr class="commit-subrow" data-idx="${i}" style="display:none;"><td colspan="11"><table class="commit-subtable">
                <tr><th>hash</th><th>type</th><th>subject</th><th class="num">+行</th><th class="num">-行</th><th>AI</th><th>证据</th></tr>
                ${r.commits.map(c => `<tr>
                  <td class="hash"><code>${c.hash.slice(0,7)}</code></td>
@@ -337,7 +346,7 @@ function renderSessionDrill(project, rows) {
              </table></td></tr>`
           : '';
         const childRows = childN > 0
-          ? `<tr class="children-subrow" data-idx="${i}" style="display:none;"><td colspan="9"><table class="commit-subtable">
+          ? `<tr class="children-subrow" data-idx="${i}" style="display:none;"><td colspan="11"><table class="commit-subtable">
                <tr><th>子会话</th><th class="num">Tokens</th><th>工具</th><th class="num">请求</th></tr>
                ${r.children.map(c => {
                  const ct = c.totalTokens || 0;
@@ -347,7 +356,11 @@ function renderSessionDrill(project, rows) {
                }).join('')}
              </table></td></tr>`
           : '';
-        return `<tr><td>${toggle}</td><td class="drill-text" title="${esc(r.id)}">${esc(r.id)}</td><td>${start}</td><td>${dur}</td><td>${r.requests || '-'}</td><td class="num">${badge}</td><td class="drill-text">${tools || '-'}</td><td>${fileCount || '-'}</td><td>${cn || '-'}</td></tr>${commitRows}${childRows}`;
+        const cost = Number.isFinite(r.costUSD) ? `$${r.costUSD.toFixed(2)}` : '-';
+        const costLabel = r.hasUnpricedTokens ? `${cost} <span class="unpriced-badge">含未计价</span>` : cost;
+        const cache = r.cacheHitRate == null ? '-' : `${Math.round(r.cacheHitRate * 100)}%`;
+        const focused = r.id === focusSessionId;
+        return `<tr${focused ? ' class="session-focused"' : ''} data-session-id="${esc(r.id)}"><td>${toggle}</td><td class="drill-text" title="${esc(r.id)}">${esc(r.id)}</td><td>${start}</td><td>${dur}</td><td>${r.requests || '-'}</td><td class="num">${badge}</td><td class="num">${costLabel}</td><td class="num">${cache}</td><td class="drill-text">${tools || '-'}</td><td>${fileCount || '-'}</td><td>${cn || '-'}</td></tr>${commitRows}${childRows}`;
       }).join('')
     + '</table>';
   showDrill(esc(project) + ' 会话记录', html);
@@ -366,4 +379,9 @@ function renderSessionDrill(project, rows) {
   };
   bindToggle('commit-toggle', 'commit-subrow');
   bindToggle('children-toggle', 'children-subrow');
+  if (focusSessionId) {
+    const focused = [...document.querySelectorAll('#drillBody [data-session-id]')]
+      .find(row => row.dataset.sessionId === focusSessionId);
+    focused?.scrollIntoView({ block: 'center' });
+  }
 }

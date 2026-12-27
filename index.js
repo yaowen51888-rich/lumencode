@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { loadConfig, initConfig, getConfigPath } from './lib/config.js';
-import { collectAllRecords, computeUsageStats, filterRecordsByPeriod, normalizeProjectPath, computeTrendData, computePrevPeriodRange, groupBySessions, buildAttributionContextSessions } from './lib/aggregate.js';
+import { collectAllRecords, computeUsageStats, filterRecordsByPeriod, normalizeProjectPath, computeTrendData, computePrevPeriodRange, groupBySessions, selectSessionEconomics, buildAttributionContextSessions } from './lib/aggregate.js';
 import { getGitStatsForMultipleReposAsync, invalidateGitCache, finalizeGitStats, computeCommitTypes, computeFileHotspots } from './lib/git.js';
 import { invalidateFileCache } from './lib/cache.js';
 import { generateReport, generateWorkReport, generateBossReport, workReportFooter } from './lib/report.js';
@@ -281,7 +281,7 @@ async function buildReportData(period, dateArg, config, effectiveIncludeProjects
   // ── 第一层并发：三个独立的同步计算 ──
   const [usageStats, sessions, billingBlocks] = [
     computeUsageStats(filtered, config.scenarioKeywords, config.costMode),
-    groupBySessions(filtered),
+    groupBySessions(filtered, { costMode: config.costMode }),
     identifyBillingBlocks(filtered, config.blockQuota ? 5 : 5, config.costMode),
   ];
 
@@ -443,7 +443,7 @@ async function buildReportData(period, dateArg, config, effectiveIncludeProjects
     }
   } catch {}
 
-  return { usageStats, gitStats, reposConfigured, sessions: slimSessions, start, end, trendData, prevStats, billingBlocks, toolBreakdown: mergedBreakdown, projectDetails, _diagnostics: diagnostics };
+  return { usageStats, gitStats, reposConfigured, sessions: slimSessions, sessionEconomics: selectSessionEconomics(sessions), start, end, trendData, prevStats, billingBlocks, toolBreakdown: mergedBreakdown, projectDetails, _diagnostics: diagnostics };
 }
 
 if (['--version', '-version', '-V', '-v'].includes(command)) {

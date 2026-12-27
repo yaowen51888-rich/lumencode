@@ -250,6 +250,33 @@
           <!-- No data hint -->
           <div class="no-data-hint" x-show="!hasData && !loading && !error" style="display:none;">该时间段暂无使用数据</div>
 
+          <!-- Session Economics Top 5 -->
+          <section data-session-economics class="session-economics" x-show="hasData && lastReportData?.sessionEconomics?.length" style="display:none;">
+            <div class="section-head">
+              <span class="label section-head-num">↗</span>
+              <h2 class="section-head-title">会话经济学</h2>
+              <span class="label section-head-en">/ SESSION ECONOMICS · TOP 5</span>
+              <span class="section-head-line"></span>
+              <span class="section-head-meta">成本优先 · 根会话含子代理</span>
+            </div>
+            <div class="session-economics-table">
+              <div class="session-economics-head" aria-hidden="true">
+                <span>会话</span><span>项目</span><span>成本</span><span>Tokens</span><span>缓存</span><span>模型</span><span>请求</span>
+              </div>
+              <template x-for="s in lastReportData?.sessionEconomics || []" :key="s.id">
+                <button type="button" class="session-economics-row" @click="openEconomicsSession(s)" :title="s.id">
+                  <span class="font-mono session-economics-id" x-text="s.id.slice(0, 12)"></span>
+                  <span class="session-economics-project" x-text="s.project || '未归属'"></span>
+                  <span class="session-economics-cost"><span class="font-mono" x-text="'$' + s.costUSD.toFixed(2)"></span><span x-show="s.hasUnpricedTokens" class="unpriced-badge">含未计价</span></span>
+                  <span class="font-mono" x-text="fmtShort(s.totalTokens)"></span>
+                  <span class="font-mono" x-text="s.cacheHitRate == null ? '-' : Math.round(s.cacheHitRate * 100) + '%'"></span>
+                  <span class="session-economics-models" x-text="s.models.slice(0, 2).join(' / ')"></span>
+                  <span class="font-mono" x-text="s.requests"></span>
+                </button>
+              </template>
+            </div>
+          </section>
+
           <!-- §01 AI Contribution -->
           <div x-show="hasData" style="margin-top:56px;">
             <div class="section-head">
