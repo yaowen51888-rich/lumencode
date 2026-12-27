@@ -3,12 +3,15 @@ import { strictEqual, deepStrictEqual, throws } from 'node:assert/strict';
 import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { execFileSync } from 'child_process';
-import { parseJsonlFile, deriveProjectPaths } from '../lib/parser.js';
+import { parseJsonlFile, deriveProjectPaths, mergeClaudeRecords } from '../lib/parser.js';
 import { ClaudeParser } from '../lib/parsers/claude.js';
+import { collectAllRecords } from '../lib/aggregate.js';
 
 const testDir = join(process.cwd(), 'test', '__tmp_parser__');
+const previousCacheDir = process.env.LUMENCODE_CACHE_DIR;
 
 function setupTestDir() {
+  process.env.LUMENCODE_CACHE_DIR = join(testDir, 'cache');
   try {
     rmSync(testDir, { recursive: true, force: true });
   } catch (e) {
@@ -18,6 +21,8 @@ function setupTestDir() {
 }
 
 function cleanupTestDir() {
+  if (previousCacheDir === undefined) delete process.env.LUMENCODE_CACHE_DIR;
+  else process.env.LUMENCODE_CACHE_DIR = previousCacheDir;
   try {
     rmSync(testDir, { recursive: true, force: true });
   } catch (e) {
@@ -340,6 +345,193 @@ test('parseJsonlFile - 系统类型消息被忽略', () => {
   ]);
 
   cleanupTestDir();
+});
+
+test('parseJsonlFile - 同 message.id 多行合并 usage 且保留跨行内容', () => {
+  setupTestDir();
+  try {
+    const line = (content) => JSON.stringify({
+      type: 'assistant',
+      requestRef: 'req-1',
+      timestamp: '2026-12-25T10:00:00Z',
+      sessionId: 'session-1',
+      message: { id: 'msg-1', role: 'assistant', model: 'claude-opus-5-5', content },
+      usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 30, cache_creation_input_tokens: 40 },
+    });
+    const filePath = createTestFile('split-response.jsonl', [
+      line([{ type: 'text', text: '先分析' }]),
+      line([{ type: 'tool_use', id: 'tool-1', name: 'Read', input: { file_path: 'a.js' } }]),
+      line([{ type: 'tool_use', id: 'tool-2', name: 'Edit', input: { file_path: 'a.js' } }]),
+    ].join('\n'));
+
+    const result = parseJsonlFile(filePath);
+
+    strictEqual(result.length, 1);
+    strictEqual(result[0].messageId, 'msg-1');
+    strictEqual(result[0].requestId, 'req-1');
+    strictEqual(result[0].text, '先分析');
+    deepStrictEqual(result[0].tokens, { input: 100, output: 20, cacheRead: 30, cacheCreate: 40 });
+    deepStrictEqual(result[0].toolCalls, [
+      { id: 'tool-1', name: 'Read', input: { file_path: 'a.js' } },
+      { id: 'tool-2', name: 'Edit', input: { file_path: 'a.js' } },
+    ]);
+  } finally {
+    cleanupTestDir();
+  }
+});
+
+test('mergeClaudeRecords - 已合并响应可与后续追加记录再次合并', () => {
+  const existing = [{
+    type: 'assistant', messageId: 'msg-stream', requestId: 'req-1', text: '分析',
+    tokens: { input: 100, output: 20, cacheRead: 0, cacheCreate: 0 },
+    toolCalls: [{ id: 'tool-1', name: 'Read', input: { file_path: 'a.js' } }],
+    costUSD: null,
+  }];
+  const appended = {
+    type: 'assistant', messageId: 'msg-stream', requestId: 'req-1', text: '完成',
+    tokens: { input: 100, output: 30, cacheRead: 0, cacheCreate: 0 },
+    toolCalls: [
+      { id: 'tool-1', name: 'Read', input: { file_path: 'a.js' } },
+      { id: 'tool-2', name: 'Edit', input: { file_path: 'a.js' } },
+    ],
+    costUSD: null,
+  };
+
+  const result = mergeClaudeRecords([...existing, appended]);
+
+  strictEqual(result.length, 1);
+  strictEqual(result[0].text, '分析完成');
+  deepStrictEqual(result[0].tokens, { input: 100, output: 30, cacheRead: 0, cacheCreate: 0 });
+  deepStrictEqual(result[0].toolCalls.map(t => t.id), ['tool-1', 'tool-2']);
+});
+
+test('parseJsonlFile - 重复 content 中相同 tool_use.id 只保留一次', () => {
+  setupTestDir();
+  try {
+    const line = JSON.stringify({
+      type: 'assistant',
+      message: {
+        id: 'msg-duplicate-block',
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: 'tool-1', name: 'Read', input: { file_path: 'a.js' } }],
+      },
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
+    const filePath = createTestFile('duplicate-block.jsonl', `${line}\n${line}`);
+
+    const result = parseJsonlFile(filePath);
+
+    strictEqual(result.length, 1);
+    strictEqual(result[0].toolCalls.length, 1);
+  } finally {
+    cleanupTestDir();
+  }
+});
+
+test('parseJsonlFile - 同响应 usage 快照不同时取 token 总量最大者', () => {
+  setupTestDir();
+  try {
+    const line = (input, output) => JSON.stringify({
+      type: 'assistant',
+      message: { id: 'msg-usage', role: 'assistant', content: [] },
+      usage: { input_tokens: input, output_tokens: output },
+    });
+    const filePath = createTestFile('usage-snapshots.jsonl', `${line(100, 20)}\n${line(200, 50)}`);
+
+    const result = parseJsonlFile(filePath);
+
+    strictEqual(result.length, 1);
+    deepStrictEqual(result[0].tokens, { input: 200, output: 50, cacheRead: 0, cacheCreate: 0 });
+  } finally {
+    cleanupTestDir();
+  }
+});
+
+test('ClaudeParser - 有主 JSONL 时也扫描 UUID 子目录中的 subagent', async () => {
+  setupTestDir();
+  try {
+    const claudeDir = join(testDir, 'claude');
+    const sessionId = '12345678-1234-1234-1234-123456789abc';
+    const projectLogDir = join(claudeDir, 'projects', 'D--repo');
+    mkdirSync(join(projectLogDir, sessionId, 'subagents'), { recursive: true });
+    writeFileSync(join(projectLogDir, `${sessionId}.jsonl`), JSON.stringify({
+      type: 'assistant', sessionId, timestamp: '2026-12-25T10:00:00Z',
+      message: { id: 'msg-main', role: 'assistant', model: 'claude-opus-5-5', content: [] },
+      usage: { input_tokens: 100, output_tokens: 10 },
+    }), 'utf8');
+    writeFileSync(join(projectLogDir, sessionId, 'subagents', 'agent-a.jsonl'), JSON.stringify({
+      type: 'assistant', timestamp: '2026-12-25T10:00:01Z',
+      message: { id: 'msg-sub', role: 'assistant', model: 'claude-opus-5-5', content: [] },
+      usage: { input_tokens: 50, output_tokens: 20 },
+    }), 'utf8');
+
+    const records = await new ClaudeParser().parse({ claudeDir });
+    const main = records.filter(r => !r.metadata?.isSubagent);
+    const sub = records.filter(r => r.metadata?.isSubagent);
+
+    strictEqual(main.length, 1);
+    strictEqual(main[0].outputTokens, 10);
+    strictEqual(sub.length, 1);
+    strictEqual(sub[0].parentSessionId, sessionId);
+    strictEqual(sub[0].outputTokens, 20);
+  } finally {
+    cleanupTestDir();
+  }
+});
+
+test('ClaudeParser - 无主 JSONL 时仍扫描 UUID 子目录中的 subagent', async () => {
+  setupTestDir();
+  try {
+    const claudeDir = join(testDir, 'claude');
+    const sessionId = '22345678-1234-1234-1234-123456789abc';
+    const projectLogDir = join(claudeDir, 'projects', 'D--repo');
+    mkdirSync(join(projectLogDir, sessionId, 'subagents'), { recursive: true });
+    writeFileSync(join(projectLogDir, sessionId, 'subagents', 'agent-b.jsonl'), JSON.stringify({
+      type: 'assistant', timestamp: '2026-12-25T10:00:01Z',
+      message: { id: 'msg-sub-only', role: 'assistant', model: 'claude-opus-5-5', content: [] },
+      usage: { input_tokens: 50, output_tokens: 20 },
+    }), 'utf8');
+
+    const records = await new ClaudeParser().parse({ claudeDir });
+    const sub = records.filter(r => r.metadata?.isSubagent);
+
+    strictEqual(sub.length, 1);
+    strictEqual(sub[0].parentSessionId, sessionId);
+    strictEqual(sub[0].outputTokens, 20);
+  } finally {
+    cleanupTestDir();
+  }
+});
+
+test('collectAllRecords - 有主 JSONL 时也扫描 UUID 子目录中的 subagent', () => {
+  setupTestDir();
+  try {
+    const claudeDir = join(testDir, 'claude');
+    const sessionId = '32345678-1234-1234-1234-123456789abc';
+    const projectLogDir = join(claudeDir, 'projects', 'D--repo');
+    mkdirSync(join(projectLogDir, sessionId, 'subagents'), { recursive: true });
+    writeFileSync(join(projectLogDir, `${sessionId}.jsonl`), JSON.stringify({
+      type: 'assistant', sessionId, timestamp: '2026-12-25T10:00:00Z',
+      message: { id: 'msg-main', role: 'assistant', model: 'claude-opus-5-5', content: [] },
+      usage: { input_tokens: 100, output_tokens: 10 },
+    }), 'utf8');
+    writeFileSync(join(projectLogDir, sessionId, 'subagents', 'agent-c.jsonl'), JSON.stringify({
+      type: 'assistant', timestamp: '2026-12-25T10:00:01Z',
+      message: { id: 'msg-sub', role: 'assistant', model: 'claude-opus-5-5', content: [] },
+      usage: { input_tokens: 50, output_tokens: 20 },
+    }), 'utf8');
+
+    const { records } = collectAllRecords(claudeDir);
+    const main = records.filter(r => !r.isSubagent);
+    const sub = records.filter(r => r.isSubagent);
+
+    strictEqual(main.length, 1);
+    strictEqual(sub.length, 1);
+    strictEqual(sub[0].parentSessionId, sessionId);
+    strictEqual(sub[0].tokens.output, 20);
+  } finally {
+    cleanupTestDir();
+  }
 });
 
 test('deriveProjectPaths - 同一 Git 仓库下的子目录只识别为一个项目', () => {

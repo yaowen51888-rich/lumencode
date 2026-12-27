@@ -9,6 +9,15 @@ import { renderShareCard, drawShareCardTo } from './share-card.js';
 import { formatViewStateHash, parseViewStateHash } from './view-state.js';
 
 /* ── Alpine App Component ── */
+function costCoverageLabel(usageStats) {
+  const fuzzyPct = Math.round((usageStats.costMeta?.fuzzyRatio || 0) * 1000) / 10;
+  const unpricedPct = Math.round((usageStats.costMeta?.unpricedRatio || 0) * 1000) / 10;
+  const parts = [];
+  if (fuzzyPct > 0) parts.push(`相近模型估算 ${fuzzyPct}%`);
+  if (unpricedPct > 0) parts.push(`未计价 ${unpricedPct}%`);
+  return parts.join(' · ');
+}
+
 function appState() {
   return {
     /* state */
@@ -101,7 +110,7 @@ function appState() {
     get generatedAt() { return fmtDate(new Date()) + ' · ' + new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'}) + ' UTC+8'; },
     get traceId() { return 'CT-' + this.currentDate.replace(/-/g, '-'); },
 
-    /* 15 工具 Coverage：active（本周期有 sessions）+ idle（已支持无数据），usagePct 按 sessions 占比 */
+    /* 20 工具 Coverage：active（本周期有 sessions）+ idle（已支持无数据），usagePct 按 sessions 占比 */
     get coverageTools() {
       const all = Object.keys(TOOL_META);
       const maxSess = Math.max(1, ...all.map(n => this.toolSessions[n] || 0));
@@ -730,12 +739,13 @@ function appState() {
       const costDelta = prevCost > 0 ? ((cost - prevCost) / prevCost * 100).toFixed(1) : 0;
       const costTrend = cost > prevCost ? 'up' : cost < prevCost ? 'down' : 'flat';
 
+      const costCoverage = costCoverageLabel(usageStats);
       this.kpiData = [
         { label: '活跃天数', sub: 'ACTIVE DAYS', value: String(days), unit: '/ ' + (this.period === 'daily' ? '1' : this.period === 'weekly' ? '7' : '31'), delta: '', trend: 'flat' },
         { label: '覆盖项目', sub: 'PROJECTS', value: String(Object.keys(usageStats.projects || {}).length), unit: '个', delta: '', trend: 'flat' },
         { label: '高峰天数', sub: 'PEAK DAYS', value: peakDay ? peakDay[0].slice(5) : '-', unit: '天', delta: '', trend: 'flat' },
         { label: 'Token 消耗 · 含缓存', sub: 'TOKENS · INC. CACHE', value: tokensM, unit: 'M', delta: '', trend: 'flat' },
-        { label: '估算成本', sub: 'EST. COST USD', value: '$' + cost.toFixed(2), unit: '', delta: (costDelta > 0 ? '+' : '') + costDelta + '%', trend: costTrend },
+        { label: '估算成本' + (costCoverage ? ' · ' + costCoverage : ''), sub: 'EST. COST USD', value: '$' + cost.toFixed(2), unit: '', delta: (costDelta > 0 ? '+' : '') + costDelta + '%', trend: costTrend },
       ];
 
       /* AI contribution */
@@ -991,10 +1001,12 @@ function appState() {
       const ai = gitStats?.aiContribution;
       const aiPct = ai ? Math.round((ai.aiLinesChanged / (ai.totalLinesChanged || 1)) * 100) : 0;
       const weightedPct = ai ? Math.round((ai.weightedAILineRatio || 0) * 100) : 0;
-      const unpricedPct = Math.round((usageStats.costMeta?.unpricedRatio || 0) * 1000) / 10;
       const unpricedModels = usageStats.costMeta?.unknownModels || [];
-      const unpricedNote = unpricedPct > 0
-        ? ` · ${fmt(usageStats.costMeta.unpricedTokens || 0)} token（${unpricedPct}% · ${unpricedModels.join('、')}）未计价`
+      const fuzzyModels = usageStats.costMeta?.fuzzyModels || [];
+      const coverageNote = costCoverageLabel(usageStats);
+      const fuzzyNote = fuzzyModels.length > 0 ? ` · 相近模型：${fuzzyModels.join('、')}` : '';
+      const unpricedNote = unpricedModels.length > 0
+        ? ` · ${fmt(usageStats.costMeta.unpricedTokens || 0)} token 未计价：${unpricedModels.join('、')}`
         : '';
       const days = Object.keys(usageStats.dailyStats || {}).length || 1;
       let aiSubText = `AI 新增 +${fmt(ai?.aiLinesAdded || 0)} / 删除 −${fmt(ai?.aiLinesDeleted || 0)}`;
@@ -1002,13 +1014,13 @@ function appState() {
         aiSubText += `，${ai.possibleAICommits} 提交可能 AI 参与`;
       }
       this.reportKpis = [
-        { l: 'TOKENS', v: (usageStats.totalTokens / 1_000_000).toFixed(2) + 'M', s: `估算成本 $${cost.toFixed(2)}${unpricedNote}`, accent: false },
+        { l: 'TOKENS', v: (usageStats.totalTokens / 1_000_000).toFixed(2) + 'M', s: `估算成本 $${cost.toFixed(2)}${coverageNote ? ' · ' + coverageNote : ''}${fuzzyNote}${unpricedNote}`, accent: false },
         { l: 'COMMITS', v: String(gitStats?.commits || 0), s: `+${fmt(gitStats?.linesAdded || 0)} / −${fmt(gitStats?.linesDeleted || 0)} 行`, accent: false },
         { l: 'AI CONTRIBUTION', v: aiPct + '%', s: aiSubText, accent: true },
         { l: 'ACTIVE DAYS', v: days + ' / ' + (this.period === 'weekly' ? '7' : '31'), s: '连续 - 天最长', accent: false },
       ];
-      this.reportSubTitle = `生成 ${start}${end !== start ? ' ~ ' + end : ''} · 来源 ${this.availableTools.length + 1} 个工具`;
-      let summaryText = `本${this.periodMeta.cn}跨 ${this.availableTools.length + 1} 个 AI 编程工具汇总 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">${days}</span> 个活跃工作日，消耗 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">${(usageStats.totalTokens / 1_000_000).toFixed(2)}M</span> tokens，估算成本 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">$${cost.toFixed(2)}</span>。AI 贡献率 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;color:var(--rust)">${aiPct}%</span>`;
+      this.reportSubTitle = `生成 ${start}${end !== start ? ' ~ ' + end : ''} · 来源 ${this.availableTools.length} 个工具`;
+      let summaryText = `本${this.periodMeta.cn}跨 ${this.availableTools.length} 个 AI 编程工具汇总 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">${days}</span> 个活跃工作日，消耗 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">${(usageStats.totalTokens / 1_000_000).toFixed(2)}M</span> tokens，估算成本 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;">$${cost.toFixed(2)}</span>。AI 贡献率 <span class="font-mono" style="background:var(--ink-12);padding:2px 6px;border-radius:4px;color:var(--rust)">${aiPct}%</span>`;
       if (weightedPct > aiPct) {
         summaryText += `，加权 AI 影响力 ${weightedPct}%`;
       }
@@ -1800,6 +1812,11 @@ const TOOL_DIR_DEFS = [
   { key: 'piDir',       name: 'pi',       ph: '~/.pi' },
   { key: 'kiloDir',     name: 'kilo',     ph: '~/.kilo' },
   { key: 'copilotDir',  name: 'copilot',  ph: '~/.copilot/otel' },
+  { key: 'dshDir',      name: 'dsh',      ph: '~/.dsh' },
+  { key: 'clineDir',    name: 'cline',    ph: '~/.cline' },
+  { key: 'grokDir',     name: 'grok',     ph: '~/.grok' },
+  { key: 'zcodeDir',    name: 'zcode',    ph: '~/.zcode' },
+  { key: 'antigravityDir', name: 'antigravity', ph: '~/.gemini/antigravity' },
 ];
 
 function renderToolDirsEditor(cfg) {

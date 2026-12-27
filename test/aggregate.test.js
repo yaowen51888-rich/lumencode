@@ -49,6 +49,23 @@ test('computeUsageStats - reports unpriced token coverage', () => {
   assert.deepEqual(stats.costMeta.unknownModels, ['totally-unknown-model-xyz']);
 });
 
+test('computeUsageStats - fuzzy 与 unknown token 分开统计', () => {
+  const fuzzyModel = 'some-glm-variant-cost-coverage';
+  const priced = makeRecord('2026-05-16', 'assistant', 'claude-sonnet-4-6', 'priced');
+  const fuzzy = makeRecord('2026-05-16', 'assistant', fuzzyModel, 'fuzzy');
+  const unknown = makeRecord('2026-05-16', 'assistant', 'totally-unknown-model-xyz', 'unknown');
+  unknown.tokens = { input: 200, output: 100, cacheRead: 20, cacheCreate: 0 };
+
+  const stats = computeUsageStats([priced, fuzzy, unknown]);
+
+  assert.equal(stats.costMeta.modelPricingStatus[fuzzyModel], 'fuzzy');
+  assert.deepEqual(stats.costMeta.fuzzyModels, [fuzzyModel]);
+  assert.equal(stats.costMeta.fuzzyTokens, 160);
+  assert.equal(stats.costMeta.fuzzyRatio, 160 / 640);
+  assert.equal(stats.costMeta.unpricedTokens, 320);
+  assert.equal(stats.costMeta.unpricedRatio, 320 / 640);
+});
+
 test('filterRecordsByPeriod - daily filtering', () => {
   // 创建测试数据
   const records = [

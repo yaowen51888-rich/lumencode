@@ -1,0 +1,47 @@
+name: Pricing Sync
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run sync:pricing
+      - run: npm test
+      - name: Create pricing update PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- data/pricing.json; then
+            echo "定价无变化，不创建 PR"
+            exit 0
+          fi
+
+          branch="bot/pricing-sync-$(date -u +%Y%m%d-%H%M%S)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add data/pricing.json
+          git commit -m "chore(pricing): sync LiteLLM model pricing"
+          git push origin "$branch"
+          gh pr create \
+            --base dev \
+            --head "$branch" \
+            --title "chore(pricing): sync LiteLLM model pricing" \
+            --body "由 Pricing Sync workflow 自动生成。仅更新 data/pricing.json 的 models；overrides 保持不变。完整测试已通过。"

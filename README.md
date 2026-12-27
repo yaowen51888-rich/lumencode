@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  15 工具统一 · 行级 AI 归因 · 600+ 模型成本估算 · 一键可发布周报
+  20 工具统一 · 行级 AI 归因 · 600+ 模型成本估算 · 一键可发布周报
 </p>
 
 <p align="center">
@@ -46,7 +46,7 @@
 
 ## 和 `ccusage` 有什么区别？
 
-LumenCode 和 [`ccusage`](https://github.com/ccusage/ccusage) 读的是同一批本地日志、支持同一组 15 款 agent CLI。差别在"拿到数据能做什么"——LumenCode 在此之上多了 Web UI、MCP 服务、行级 AI 归因。
+LumenCode 和 [`ccusage`](https://github.com/ccusage/ccusage) 读的是同一批本地日志、支持同一组 20 款 agent CLI。差别在"拿到数据能做什么"——LumenCode 在此之上多了 Web UI、MCP 服务、行级 AI 归因。
 
 | | **ccusage** | **LumenCode** |
 |---|:---:|:---:|
@@ -55,7 +55,7 @@ LumenCode 和 [`ccusage`](https://github.com/ccusage/ccusage) 读的是同一批
 | **可发布周报** | 终端 / JSON | **Markdown / 飞书 / 钉钉** · 详报 / 简报 |
 | **AI 智能周报** | — | ✅ 调本地 agent 出分析 |
 | **可视化钻取** | — | ✅ 点图表 → 会话 / commit |
-| **支持工具** | 15 | 15（同一组） |
+| **支持工具** | 20 | 20（同一组） |
 | **成本 / 定价** | ✅ 离线 + 自定义覆盖 | ✅ **600+ 模型**内置（GLM / Kimi / Qwen / DeepSeek） |
 
 > ccusage 是一个优秀的高速 CLI，我们从中汲取灵感。LumenCode 读的是同一份 `~/.claude` 日志，两者并存零冲突。
@@ -72,7 +72,7 @@ LumenCode 和 [`ccusage`](https://github.com/ccusage/ccusage) 读的是同一批
 
 ## 支持的工具与数据目录
 
-15 款 AI 编码工具，全部 ✅ 完整支持（会话级 / Token 级 / 模型级统计）。
+20 款 AI 编码工具，全部 ✅ 完整支持（会话级 / Token 级 / 模型级统计）。
 
 | 工具 | 默认日志目录 | 环境变量（可选） |
 |------|-------------|-----------------|
@@ -85,12 +85,17 @@ LumenCode 和 [`ccusage`](https://github.com/ccusage/ccusage) 读的是同一批
 | **Amp** | `~/.local/share/amp` | `AMP_DIR` |
 | **Hermes Agent** | `~/.hermes` | `HERMES_DIR` |
 | **OpenClaw** | `~/.openclaw` | `OPENCLAW_DIR` |
-| **Kimi CLI** | `~/.kimi` | `KIMI_DIR` |
+| **Kimi CLI / Kimi Code** | `~/.kimi` / `~/.kimi-code` | `KIMI_DATA_DIR` |
 | **Codebuff** | `~/.config/manicode` | `CODEBUFF_DIR` |
 | **Droid** | `~/.factory/sessions` | `DROID_DIR` |
 | **Pi Agent** | `~/.pi/agent/sessions` | `PI_AGENT_DIR` |
 | **Kilo** | `~/.local/share/kilo` | `KILO_DATA_DIR` |
 | **GitHub Copilot CLI** | `~/.copilot/otel` | `COPILOT_OTEL_FILE_EXPORTER_PATH` / `COPILOT_DATA_DIR` |
+| **DeepSeek Harness** | `~/.dsh/sessions` | `DSH_HOME` |
+| **Cline** | `~/.cline` / 编辑器 `globalStorage/saoudrizwan.claude-dev` | `CLINE_DATA_DIR` |
+| **Grok Build CLI** | `~/.grok/sessions` | `GROK_HOME` |
+| **ZCode** | `~/.zcode/cli/db/db.sqlite` | `ZCODE_HOME` |
+| **Antigravity** | `~/.gemini/antigravity/conversations` 等 | `ANTIGRAVITY_DATA_DIR` |
 
 > 未列出环境变量时，按默认目录自动检测；多账号可用逗号分隔多个目录。
 
@@ -112,19 +117,19 @@ npx lumencode@latest serve
 
 > ⚠️ **遇到旧版本？** 运行 `npm cache clean --force && npm install -g lumencode@latest` 强制刷新缓存后重装。
 
-**零配置开箱即用** —— 首次运行自动检测上表全部 15 款工具的日志目录，从会话元数据推导项目路径，无需手动配置。
+**零配置开箱即用** —— 首次运行自动检测上表全部 20 款工具的日志目录，从会话元数据推导项目路径，无需手动配置。
 
 ---
 
 ## 产品亮点
 
-> 核心：**行级归因 × 十五工具统一 × 精确成本 × 一键周报**——把 AI 编码的投入产出算到每一行、每一分钱。
+> 核心：**行级归因 × 二十工具统一 × 精确成本 × 一键周报**——把 AI 编码的投入产出算到每一行、每一分钱。
 
 | 亮点 | 说明 |
 |------|------|
 | 🎯 **行级 AI 归因** | 不止"AI 帮了这个提交"，而是"这行代码是 AI 写的"——hook 步骤追踪 + step 证据，精确到每一行 |
 | 🔎 **归因证据下钻** | 每个提交可下钻查看逐行归因证据：命中的行、来源工具 / 会话 / 步骤、置信度——每个数字都能追溯到底 |
-| 🌐 **十五工具统一** | Claude Code / Codex / Copilot 等 15 款工具日志自动汇总，一键切换、跨工具对比 |
+| 🌐 **二十工具统一** | Claude Code / Codex / Copilot 等 20 款工具日志自动汇总，一键切换、跨工具对比 |
 | 🩺 **数据健康透明** | `doctor` 一键体检各工具日志解析状态（成功率、最近成功、异常），数据问题早发现 |
 | 📝 **一键可发布周报** | 详报 / 简报秒生成，Markdown / 飞书 / 钉钉三格式，复制即粘贴，每板块附洞察解读 |
 | 🤖 **AI 智能报告** | 调本地 Claude Code / Codex / OpenCode 之一，产出含亮点、洞察、风险、建议的分析报告，可选面向领导的「管理汇报」风格 |
@@ -330,7 +335,7 @@ Cursor / Windsurf 等客户端的配置字段名同为 `mcpServers`，按各自�
 
 | 配置项 | 说明 |
 |--------|------|
-| 各工具日志目录 | 15 款工具的数据目录，默认按上表自动检测，可在设置页或 `config.json` 覆盖 |
+| 各工具日志目录 | 20 款工具的数据目录，默认按上表自动检测，可在设置页或 `config.json` 覆盖 |
 | 启用工具 | 指定启用哪些工具，默认全部已检测到的工具 |
 | 本地项目路径 | 关联的 Git 仓库路径，用于代码提交统计与 AI 贡献度归因 |
 | 排除项目 | 不希望统计的项目名称 |

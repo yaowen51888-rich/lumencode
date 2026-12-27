@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync, rmSync, utimesSync } from 'fs';
+import { join } from 'path';
 import { BaseParser } from '../../lib/parsers/base.js';
 import { registerParser, parseAllEnabledTools } from '../../lib/parsers/index.js';
 
@@ -80,6 +82,7 @@ class FakeSilentDriftParser extends BaseParser {
   }
   async detect() { return true; }
   countSourceFiles() { return 3; }
+  getSourceStats() { return { scannedFiles: 3, recentFiles: 0, lastSourceModifiedAt: null }; }
   async parse() { return []; }
 }
 
@@ -96,6 +99,8 @@ test('parseAllEnabledTools 保留解析失败健康状态', async () => {
     status: 'error',
     error: 'fixture format drift',
     lastSuccessAt: null,
+    recentFiles: 0,
+    lastSourceModifiedAt: null,
   });
 });
 
@@ -112,5 +117,61 @@ test('parseAllEnabledTools 标记有日志但零记录的格式漂移', async ()
     status: 'error',
     error: '发现 3 个日志文件，但未解析出记录',
     lastSuccessAt: null,
+    recentFiles: 0,
+    lastSourceModifiedAt: null,
   });
+});
+
+class FakeRecentDriftParser extends BaseParser {
+  getInfo() {
+    return { name: 'fake-recent-drift-test', displayName: 'FakeRecent', defaultDir: '/tmp', envVar: 'FAKE_RECENT_TEST' };
+  }
+  async detect() { return true; }
+  countSourceFiles() { return 3; }
+  getSourceStats() {
+    return { scannedFiles: 3, recentFiles: 2, lastSourceModifiedAt: '2026-12-25T10:00:00.000Z' };
+  }
+  async parse() { return []; }
+}
+
+test('parseAllEnabledTools 近期活跃但零记录时明确提示格式漂移', async () => {
+  registerParser(FakeRecentDriftParser);
+  const { toolBreakdown } = await parseAllEnabledTools({ enabledTools: ['fake-recent-drift-test'] });
+  const health = toolBreakdown['fake-recent-drift-test'];
+
+  assert.equal(health.status, 'error');
+  assert.equal(health.recentFiles, 2);
+  assert.equal(health.lastSourceModifiedAt, '2026-12-25T10:00:00.000Z');
+  assert.equal(health.error, '近 7 天有 2 个日志文件更新，但解析出 0 条记录，可能存在格式漂移');
+});
+
+class SourceStatsParser extends BaseParser {
+  getInfo() {
+    return { name: 'source-stats-test', displayName: 'SourceStats', defaultDir: '', envVar: 'SOURCE_STATS_TEST' };
+  }
+}
+
+test('BaseParser getSourceStats 统计 7 天内活跃文件和最近修改时间', () => {
+  const root = join(process.cwd(), 'test', '__tmp_source_stats__');
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root, { recursive: true });
+  try {
+    writeFileSync(join(root, 'old.jsonl'), '{}\n');
+    writeFileSync(join(root, 'recent.jsonl'), '{}\n');
+    const now = Date.parse('2026-12-26T12:00:00.000Z');
+    const recent = new Date(now - 24 * 60 * 60 * 1000);
+    const old = new Date(now - 8 * 24 * 60 * 60 * 1000);
+    utimesSync(join(root, 'old.jsonl'), old, old);
+    utimesSync(join(root, 'recent.jsonl'), recent, recent);
+
+    const stats = new SourceStatsParser().getSourceStats({ 'source-stats-testDir': root }, now);
+
+    assert.deepEqual(stats, {
+      scannedFiles: 2,
+      recentFiles: 1,
+      lastSourceModifiedAt: recent.toISOString(),
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
