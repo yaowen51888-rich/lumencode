@@ -1,6 +1,6 @@
 import test from 'node:test';
 import { strict as assert } from 'node:assert';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'fs';
+import fs, { existsSync, mkdirSync, mkdtempSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { startServer } from '../lib/server.js';
@@ -60,7 +60,7 @@ test('server exposes hooks status and enables hooks from web API', async () => {
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -98,7 +98,7 @@ test('server hooks API requires configured repos instead of using launch directo
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -155,7 +155,7 @@ test('adding new project via /api/config inherits enabled hooks', async () => {
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -195,7 +195,7 @@ test('adding new project does not inherit hooks when none enabled', async () => 
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -238,7 +238,7 @@ test('POST /api/hooks targets a single projectRoot without requiring config repo
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -278,7 +278,7 @@ test('POST /api/hooks targets multiple projectRoots (batch)', async () => {
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
@@ -306,6 +306,6 @@ test('GET /api/projects/tracking returns project list shape', async () => {
     else process.env.LUMENCODE_PORT = oldPort;
     if (oldNoOpen === undefined) delete process.env.LUMENCODE_NO_OPEN;
     else process.env.LUMENCODE_NO_OPEN = oldNoOpen;
-    rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
