@@ -554,6 +554,8 @@ if (command === 'serve') {
     const rate = health.successRate == null ? '-' : `${Math.round(health.successRate * 100)}%`;
     console.log(`- ${tool}: ${health.status === 'error' ? '异常' : '正常'} · 文件 ${health.scannedFiles} · 记录 ${health.recordCount} · 成功率 ${rate}`);
     if (health.lastSuccessAt) console.log(`  最近成功: ${health.lastSuccessAt}`);
+    if (health.recentFiles > 0) console.log(`  近 7 天活跃文件: ${health.recentFiles}`);
+    if (health.lastSourceModifiedAt) console.log(`  最近文件更新: ${health.lastSourceModifiedAt}`);
     if (health.error) console.log(`  错误: ${health.error}`);
   }
   process.exit(Object.values(toolBreakdown).some(item => item.status === 'error') ? 1 : 0);

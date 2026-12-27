@@ -79,3 +79,24 @@ test('KimiParser - 非 StatusUpdate 行忽略', async () => {
     assert.equal(records.length, 1, '仅 StatusUpdate+token_usage 计');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('KimiParser - Kimi Code usage.record 只计 turn 并支持 agents 嵌套', async () => {
+  const root = join(tmpdir(), `lumencode-kimi-code-${process.pid}-${Date.now()}`);
+  const wireDir = join(root, 'sessions', 'workspace', 'code-session', 'agents', 'agent-1');
+  mkdirSync(wireDir, { recursive: true });
+  writeFileSync(join(wireDir, 'wire.jsonl'), [
+    JSON.stringify({ type: 'usage.record', usageScope: 'turn', time: 1793491260000, model: 'kimi-code/kimi-k3', usage: { inputOther: 100, output: 20, inputCacheRead: 30, inputCacheCreation: 10 } }),
+    JSON.stringify({ type: 'usage.record', usageScope: 'session', time: 1793491260001, model: 'kimi-code/kimi-k3', usage: { inputOther: 1000, output: 200, inputCacheRead: 300, inputCacheCreation: 100 } }),
+  ].join('\n'));
+  try {
+    const records = await new KimiParser().parse({ kimiDir: root });
+    assert.equal(records.length, 1);
+    assert.equal(records[0].sessionId, 'code-session');
+    assert.equal(records[0].model, 'kimi-k3');
+    assert.equal(records[0].inputTokens, 100);
+    assert.equal(records[0].outputTokens, 20);
+    assert.equal(records[0].cacheReadTokens, 30);
+    assert.equal(records[0].cacheWriteTokens, 10);
+    assert.equal(records[0].timestamp, '2026-11-01T00:01:00.000Z');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

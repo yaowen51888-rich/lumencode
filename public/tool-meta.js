@@ -17,6 +17,11 @@ export const TOOL_META = {
   pi:       { displayName: 'pi-agent',       color: '#9b59b6',       subName: 'PI' },
   kilo:     { displayName: 'Kilo',         color: '#1abc9c',         subName: 'OSS' },
   copilot:  { displayName: 'GitHub Copilot', color: '#3498db',       subName: 'GITHUB' },
+  dsh:      { displayName: 'DeepSeek Harness', color: '#4d6bfe',     subName: 'DEEPSEEK' },
+  cline:    { displayName: 'Cline',          color: '#e67e22',       subName: 'CLINE' },
+  grok:     { displayName: 'Grok Build CLI', color: '#555555',       subName: 'XAI' },
+  zcode:    { displayName: 'ZCode',          color: '#2e86de',       subName: 'ZCODE' },
+  antigravity: { displayName: 'Antigravity', color: '#8e44ad',       subName: 'GOOGLE' },
 };
 
 // 兜底调色板（未知工具按 name hash 取色）

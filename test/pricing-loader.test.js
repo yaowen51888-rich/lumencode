@@ -9,6 +9,7 @@ import {
   preloadUnknownPricing,
   getLoadedModelCount,
   getFuzzyPricingMatches,
+  convertLiteLLMPricing,
 } from '../lib/pricing-loader.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +27,18 @@ test.beforeEach(() => {
 
 test.after(() => {
   cleanupCache();
+});
+
+// ── LiteLLM 转换 ──
+
+test('convertLiteLLMPricing - per-token 字段转为每百万 token 价格', () => {
+  assert.deepEqual(convertLiteLLMPricing({
+    input_cost_per_token: 0.000004,
+    output_cost_per_token: 0.00002,
+    cache_read_input_token_cost: 0.0000004,
+    cache_creation_input_token_cost: 0.000005,
+  }), { input: 4, output: 20, cacheRead: 0.4, cacheCreate: 5 });
+  assert.equal(convertLiteLLMPricing({}), null);
 });
 
 // ── initPricing ──
@@ -396,6 +409,58 @@ test('preloadUnknownPricing - skips known models', async () => {
 });
 
 // ── 缓存持久化 ──
+
+test('preloadUnknownPricing - fuzzy 命中后仍查询精确价并覆盖', async () => {
+  const originalFetch = global.fetch;
+  const model = 'some-glm-variant-preload-success';
+  let fetchCalls = 0;
+  global.fetch = async (url) => {
+    assert.ok(url.includes('portkey'));
+    fetchCalls++;
+    return {
+      ok: true,
+      json: async () => ({
+        pay_as_you_go: {
+          request_token: { price: 0.001 },
+          response_token: { price: 0.002 },
+          cache_read_input_token: { price: 0.0005 },
+          cache_write_input_token: { price: 0 },
+        },
+      }),
+    };
+  };
+
+  try {
+    assert.equal(resolveModelPricing(model).fuzzy, true);
+    await preloadUnknownPricing([{ model }]);
+    assert.equal(fetchCalls, 1);
+    const after = resolveModelPricing(model);
+    assert.equal(after.fuzzy, undefined);
+    assert.equal(after.input, 10);
+    assert.equal(after.output, 20);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('preloadUnknownPricing - fuzzy 模型查询失败时保留估算', async () => {
+  const originalFetch = global.fetch;
+  const model = 'some-glm-variant-preload-failure';
+  let fetchCalls = 0;
+  global.fetch = async () => {
+    fetchCalls++;
+    throw new Error('Network error');
+  };
+
+  try {
+    assert.equal(resolveModelPricing(model).fuzzy, true);
+    await preloadUnknownPricing([{ model }]);
+    assert.equal(fetchCalls, 1);
+    assert.equal(resolveModelPricing(model).fuzzy, true);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
 
 test('pricing cache persists across initPricing calls', async () => {
   const originalFetch = global.fetch;

@@ -4,6 +4,7 @@ import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { OpenclawParser } from '../../lib/parsers/openclaw.js';
+import { parseAllEnabledTools, registerParser } from '../../lib/parsers/index.js';
 
 test('OpenclawParser - 解析 sessions.json 索引', async () => {
   const root = join(tmpdir(), `lumencode-openclaw-${process.pid}-${Date.now()}`);
@@ -65,4 +66,21 @@ test('OpenclawParser - 多目录候选 + 归档 .jsonl.deleted.* 识别', async 
     const sids = records.map(r => r.sessionId).sort();
     assert.deepEqual(sids, ['idx-1', 'sess-old']);
   } finally { rmSync(root1, { recursive: true, force: true }); rmSync(root2, { recursive: true, force: true }); }
+});
+
+test('OpenclawParser - 配置和文档文件不触发零日志假告警', async () => {
+  const root = join(tmpdir(), `lumencode-openclaw-health-${process.pid}-${Date.now()}`);
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, 'device-auth.json'), '{}');
+  writeFileSync(join(root, 'device.json'), '{}');
+  writeFileSync(join(root, 'SKILL.md'), '# fixture');
+  try {
+    registerParser(OpenclawParser);
+    const { toolBreakdown } = await parseAllEnabledTools({
+      enabledTools: ['openclaw'], openclawDir: root, repos: [],
+    });
+    assert.equal(toolBreakdown.openclaw.scannedFiles, 0);
+    assert.equal(toolBreakdown.openclaw.status, 'ok');
+    assert.equal(toolBreakdown.openclaw.lastSourceModifiedAt, null);
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });
