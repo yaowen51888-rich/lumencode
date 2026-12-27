@@ -28,7 +28,7 @@ test('GET /api/sessions exposes session economics', async () => {
     enabledTools: ['openclaw'], openclawDir: root, repos: [], excludeProjects: [],
     claudeDir: join(root, 'missing-claude'), stepTracking: { enabled: false }, costMode: 'display',
   };
-  const server = startServer(config, null, async () => null, join(root, 'config.json'));
+  const server = startServer(config, null, async () => ({ marker: 'report-ready', usageStats: { requestCount: 6 } }), join(root, 'config.json'));
   try {
     await new Promise(resolve => server.once('listening', resolve));
     const { port } = server.address();
@@ -41,6 +41,11 @@ test('GET /api/sessions exposes session economics', async () => {
     assert.equal(first.cacheSaving, 0);
     assert.equal(first.cacheHitRate, null);
     assert.equal(first.hasUnpricedTokens, false);
+
+    const reportResponse = await fetch(`http://127.0.0.1:${port}/api/report?period=daily&date=2026-12-27`);
+    const report = await reportResponse.json();
+    assert.equal(reportResponse.status, 200);
+    assert.equal(report.marker, 'report-ready', '非 Claude 工具不得被 Claude 目录门禁拦截');
   } finally {
     await new Promise(resolve => server.close(resolve));
     if (oldPort === undefined) delete process.env.LUMENCODE_PORT;
