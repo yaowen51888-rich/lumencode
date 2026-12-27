@@ -1,7 +1,7 @@
 import { COLORS, SCENARIO_COLORS, TEXT, ID, STORAGE } from './config.js';
 import { esc, fmt, fmtShort, destroyChart, destroyAllCharts, getChart, setChart, todayISO, fmtDate, TOOL_DISPLAY_NAMES, groupMcpByServer, aggregateToolsWithDualCounts, TOOL_COLORS, TOOL_SUB_NAMES, TOOL_META, toolDisplayName } from './utils.js';
 import { createLatestRequestGuard, fetchTools, fetchReport, fetchConfig, saveConfig, fetchDetails, fetchAuditEvidence, fetchSessions, fetchStepStats, fetchHooksStatus, fetchProjectTracking, updateHooks, fetchSmartReportTools, fetchSmartReportRecord, generateSmartReport, fetchUpdateCheck, fetchUpdateStatus, applyUpdate, pingServer } from './api.js';
-import { renderWorkTypePie, renderModelBars, renderProjectBars, renderTimelineArea, renderCacheStack } from './charts.js';
+import { renderWorkTypePie, renderModelBars, renderProjectBars, renderTimelineArea, renderCacheStack, openSessionDrill } from './charts.js';
 import { renderGitInsights, renderLineBlameEvidence, renderAuditCommitList, renderAuditEvidence } from './git-insights.js';
 import { loadWorkReport, copyWorkReport, downloadMarkdown, getWorkReportState, setWorkReportState } from './work-report.js';
 import { exportCSV, printReport, exportJSON, exportHTML } from './export.js';
@@ -88,6 +88,7 @@ function appState() {
       rust: 'var(--rust)', dest: 'var(--dest)', forest: 'var(--forest)',
       ochre: 'var(--ochre)', clay: 'var(--clay)',
     },
+    fmtShort,
     toolColors: TOOL_COLORS,
     toolSubNames: TOOL_SUB_NAMES,
 
@@ -1034,6 +1035,15 @@ function appState() {
         { l: '活跃模型数', v: `${Object.keys(usageStats.models || {}).length} / 12` },
         { l: '工作仓库数', v: String(Object.keys(usageStats.projects || {}).length) },
       ];
+    },
+
+    openEconomicsSession(session) {
+      return openSessionDrill({
+        project: (session.project || '').replace(/\\/g, '/').replace(/\/$/, '').split('/').pop(),
+        period: this.period,
+        date: this.currentDate,
+        tool: this.activeTool === 'all' ? '' : this.activeTool,
+      }, session.id);
     },
 
     openAuditEvidence() {
