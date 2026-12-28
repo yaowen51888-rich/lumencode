@@ -2,7 +2,7 @@
   "_meta": {
     "version": "1.0.0",
     "source": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
-    "syncedAt": "2026-12-27T04:40:32.571Z",
+    "syncedAt": "2026-12-28T11:31:03.430Z",
     "providers": [
       "anthropic",
       "openai",
@@ -13,7 +13,7 @@
       "mistral-ai",
       "groq"
     ],
-    "modelCount": 5706,
+    "modelCount": 5717,
     "note": "Prices in USD per 1M tokens. \"overrides\" takes precedence over \"models\". Models field is bulk-synced from LiteLLM; overrides are preserved for manual pricing and aliases."
   },
   "overrides": {
@@ -13900,7 +13900,7 @@
       "cacheCreate": 0
     },
     "embed-multilingual-light-v3.0": {
-      "input": 100,
+      "input": 0.1,
       "output": 0,
       "cacheRead": 0,
       "cacheCreate": 0
@@ -26511,6 +26511,18 @@
       "cacheRead": 0.15,
       "cacheCreate": 0
     },
+    "opencode/gemini-decision-1": {
+      "input": 0.1,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheCreate": 0
+    },
+    "opencode/gemini-decision-2": {
+      "input": 0.1,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheCreate": 0
+    },
     "opencode/gemini-embedding-001": {
       "input": 0.15,
       "output": 0,
@@ -26679,6 +26691,12 @@
       "cacheRead": 0.01,
       "cacheCreate": 0.125
     },
+    "opencode/gpt-6-luna-decision": {
+      "input": 0.1,
+      "output": 0,
+      "cacheRead": 0.01,
+      "cacheCreate": 0.125
+    },
     "opencode/gpt-6-sol": {
       "input": 2,
       "output": 10,
@@ -26737,6 +26755,24 @@
       "input": 0.834,
       "output": 2.501,
       "cacheRead": 0.042,
+      "cacheCreate": 0
+    },
+    "opencode/jev-1.13": {
+      "input": 0.042,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheCreate": 0
+    },
+    "opencode/jev-1.14": {
+      "input": 0.042,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheCreate": 0
+    },
+    "opencode/jev-1.16": {
+      "input": 0.021,
+      "output": 0,
+      "cacheRead": 0,
       "cacheCreate": 0
     },
     "opencode/kimi-k3": {
@@ -27427,7 +27463,7 @@
       "input": 1,
       "output": 5,
       "cacheRead": 0.1,
-      "cacheCreate": 0
+      "cacheCreate": 1.25
     },
     "perplexity/anthropic/claude-haiku-5-5": {
       "input": 0.1,
@@ -27439,33 +27475,39 @@
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
-      "cacheCreate": 0
+      "cacheCreate": 6.25
     },
     "perplexity/anthropic/claude-opus-4-6": {
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
-      "cacheCreate": 0
+      "cacheCreate": 6.25
     },
     "perplexity/anthropic/claude-opus-4-7": {
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
-      "cacheCreate": 0
+      "cacheCreate": 6.25
     },
     "perplexity/anthropic/claude-opus-4-8": {
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
-      "cacheCreate": 0
+      "cacheCreate": 6.25
     },
     "perplexity/anthropic/claude-opus-5": {
       "input": 5,
       "output": 25,
       "cacheRead": 0.5,
-      "cacheCreate": 0
+      "cacheCreate": 6.25
     },
     "perplexity/anthropic/claude-opus-5-5": {
+      "input": 4,
+      "output": 20,
+      "cacheRead": 0.2,
+      "cacheCreate": 5
+    },
+    "perplexity/anthropic/claude-opus-5-6": {
       "input": 4,
       "output": 20,
       "cacheRead": 0.2,
@@ -27475,19 +27517,19 @@
       "input": 3,
       "output": 15,
       "cacheRead": 0.3,
-      "cacheCreate": 0
+      "cacheCreate": 3.75
     },
     "perplexity/anthropic/claude-sonnet-4-6": {
       "input": 3,
       "output": 15,
       "cacheRead": 0.3,
-      "cacheCreate": 0
+      "cacheCreate": 3.75
     },
     "perplexity/anthropic/claude-sonnet-5": {
       "input": 2,
       "output": 10,
       "cacheRead": 0.2,
-      "cacheCreate": 0
+      "cacheCreate": 2.5
     },
     "perplexity/anthropic/claude-sonnet-5-5": {
       "input": 2,
@@ -27577,6 +27619,18 @@
       "input": 3,
       "output": 15,
       "cacheRead": 0.15,
+      "cacheCreate": 0
+    },
+    "perplexity/google/gemini-helium": {
+      "input": 1.5,
+      "output": 7.5,
+      "cacheRead": 0.075,
+      "cacheCreate": 0
+    },
+    "perplexity/guardian-1-decider": {
+      "input": 0.02,
+      "output": 0,
+      "cacheRead": 0,
       "cacheCreate": 0
     },
     "perplexity/llama-2-70b-chat": {
@@ -27729,6 +27783,12 @@
       "cacheRead": 0.1,
       "cacheCreate": 2.5
     },
+    "perplexity/openai/gpt-6.3-astra": {
+      "input": 8,
+      "output": 40,
+      "cacheRead": 0.4,
+      "cacheCreate": 10
+    },
     "perplexity/perplexity/deepseek-v4-flash-0731": {
       "input": 0.13,
       "output": 0.26,
@@ -27754,6 +27814,12 @@
       "cacheCreate": 0
     },
     "perplexity/perplexity/glm-5.3-flash": {
+      "input": 0.15,
+      "output": 0.5,
+      "cacheRead": 0.03,
+      "cacheCreate": 0
+    },
+    "perplexity/perplexity/hydra-1-flash": {
       "input": 0.15,
       "output": 0.5,
       "cacheRead": 0.03,
@@ -30472,9 +30538,9 @@
       "cacheCreate": 0
     },
     "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1214-spot": {
-      "input": 0.06,
-      "output": 0.24,
-      "cacheRead": 0.0012,
+      "input": 0.075,
+      "output": 0.3,
+      "cacheRead": 0.0015,
       "cacheCreate": 0
     },
     "together_ai/elorian-labs/glimpse-1.0": {
